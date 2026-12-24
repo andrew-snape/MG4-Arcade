@@ -1,0 +1,108 @@
+# SnapeOS Arcade
+
+Three touch games for the MG4's centre screen, **playable only when the car is in Park**.
+
+![A triple shot landing in Tanks](docs/screenshots/tanks-triple.png)
+
+> **Status: 1.0.0, not yet tried in a car.** It has been tested on an Android 9 emulator set to the MG4's screen size, with a stand-in for the car's gear signal. Smoothness, sound and the Park lock still need checking in a real car.
+
+## The games
+
+Every game has a two-player mode on the one screen, or you can play against the car on Easy, Medium or Hard. Unfinished games are saved.
+
+![Main menu](docs/screenshots/menu.png)
+
+### Tanks
+
+Turn-based artillery in the style of the 1990s classics. Best of three rounds.
+
+![Aiming in Tanks](docs/screenshots/tanks-aim.png)
+
+- **Aim:** drag back anywhere on the landscape, like a slingshot. Fine-tune with the + and − buttons, then press FIRE.
+- **Wind** changes every turn, and the dots show only the start of the shot's path.
+- **The hills blow apart**, so you can dig through one or drop a tank into a crater.
+- **Three landscapes:** night, desert and snow.
+
+| Weapon | What it does | Per round |
+|---|---|---|
+| Shell | Standard shot | Unlimited |
+| Big bomb | Large blast, most damage | 2 |
+| Triple | Three small shells in a spread | 3 |
+| Roller | Lands, then rolls downhill | 2 |
+| Dirt bomb | Adds a mound of dirt, no damage | 2 |
+
+### Four in a Row
+
+Tap a column to drop a disc. First to line up four in any direction wins.
+
+![Four in a Row](docs/screenshots/four.png)
+
+### Tic Tac Toe
+
+Play the classic game, or **Twist**: you each keep only three pieces, and placing a fourth removes your oldest. The piece about to go is faded.
+
+![Tic Tac Toe with the twist](docs/screenshots/tic-tac-toe.png)
+
+![Choosing a mode](docs/screenshots/setup.png)
+
+## Park only
+
+![Paused because the car is not in Park](docs/screenshots/lock.png)
+
+- The app starts locked and opens only when the car reports **P**.
+- It reads the gear twice a second. In R, N or D, it covers the game and freezes it, even mid-shot.
+- If the gear can't be read, or the last reading is more than 2.5 seconds old, it stays locked.
+
+**It never sends the car a command.** The gear is the only thing it reads. It asks for no Android permissions, so it has no internet access, and saved games stay on the car's screen unit.
+
+## Will it work in my car?
+
+It's written for one car: an Australian MG4 on **SWI165** firmware (Android 9, 1778 × 720). It relies on SAIC's vehicle service, so other versions may simply stay on the lock screen.
+
+This is a hobby project with no connection to MG or SAIC. Install it at your own risk.
+
+## Build it
+
+There's no ready-made download yet. You need JDK 17 or later and the Android SDK (platform 35).
+
+```sh
+./gradlew :app:testDebugUnitTest   # run the rule tests
+./gradlew :app:assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
+```
+
+`scripts/release.sh` makes the smaller signed version. It needs the AOSP platform key pair, which isn't included; set `KEYS` to the folder that holds it. That's the version meant for the car. Whether a debug build can read the gear there is unknown.
+
+To install, copy the APK to a USB stick and open it in the car's Files app.
+
+## Try it on an emulator
+
+Use an Android 9 (API 28) emulator at 1778 × 720, 160 dpi. The `fakecar` module stands in for the car's vehicle service. **It is for emulators only. Never install it in a car.**
+
+```sh
+./gradlew :app:installDebug :fakecar:installDebug
+adb shell am broadcast -n com.saicmotor.service.vehicle/.GearReceiver --ei gear 4
+```
+
+Gears: `1` P, `2` R, `3` N, `4` D, `0` no answer, `-1` a reading that hangs.
+
+## How it's put together
+
+Plain Kotlin and Android's own drawing, with no game engine or other libraries. The art is drawn and the sounds are generated in code.
+
+| File | Job |
+|---|---|
+| `Tanks.kt`, `FourInARow.kt`, `TicTacToe.kt` | Rules and computer players, with no Android code |
+| `TanksScreen.kt`, `MenuScreens.kt`, `Ui.kt` | What you see |
+| `ArcadeView.kt` | Touch, drawing and the lock screen |
+| `ParkLock.kt`, `SaicGearGate.kt` | Deciding whether the car is in Park |
+| `Sfx.kt`, `Store.kt` | Sounds and saved games |
+
+The tests cover the rules, saving, the Park lock's logic, and that harder computer players beat easier ones.
+
+## Ideas for later
+
+Draughts, mini golf, air hockey and trivia.
+
+## Licence
+
+[MIT](LICENSE). Written with [Claude Code](https://claude.com/claude-code).

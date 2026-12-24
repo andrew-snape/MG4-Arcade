@@ -1,0 +1,158 @@
+package com.mg4.arcade
+
+import kotlin.random.Random
+import org.junit.Assert.*
+import org.junit.Test
+
+class RulesTest {
+    // ---- Park lock ----
+    @Test fun lockOnlyOpensOnAFreshPark() {
+        val l = ParkLock()
+        assertEquals(Park.UNKNOWN, l.state(10_000))
+        l.onRead(1, 10_000); assertEquals(Park.PARKED, l.state(10_500))
+        for (g in 2..4) { l.onRead(g, 11_000); assertEquals(Park.NOT_PARKED, l.state(11_000)) }
+        for (g in listOf(null, 0, 5, -1)) { l.onRead(g, 12_000); assertEquals(Park.UNKNOWN, l.state(12_000)) }
+        l.onRead(1, 13_000); assertEquals("a stuck read must lock", Park.UNKNOWN, l.state(15_501))
+        l.onRead(1, 16_000); l.reset(); assertEquals(Park.UNKNOWN, l.state(16_000))
+    }
+
+    // ---- Tic Tac Toe ----
+    @Test fun ticTacToeWinDrawAndBlockedCells() {
+        val g = TicTacToe(false)
+        listOf(0, 3, 1, 4, 2).forEach { assertTrue(g.play(it)) }
+        assertEquals(0, g.winner); assertFalse(g.play(8))
+        val d = TicTacToe(false)
+        listOf(0, 1, 2, 4, 3, 5, 7, 6, 8).forEach { assertTrue(d.play(it)) }
+        assertTrue(d.isDraw); assertEquals(-1, d.winner)
+        assertFalse(TicTacToe(false).apply { play(4) }.play(4))
+    }
+
+    @Test fun twistRemovesTheOldestPiece() {
+        val g = TicTacToe(true)
+        listOf(0, 1, 2, 4, 3, 5).forEach { assertTrue(g.play(it)) }
+        assertEquals(0, g.leaving(0))
+        assertFalse("can't replace a piece still on the board", g.canPlay(0))
+        assertTrue(g.play(8))
+        assertEquals(listOf(2, 3, 8), g.moves[0]); assertEquals(-1, g.owner(0))
+    }
+
+    private fun match(a: Level, b: Level, twist: Boolean, r: Random): Int {
+        val g = TicTacToe(twist, r.nextInt(2))
+        var n = 0
+        while (!g.isOver && n++ < 80) assertTrue(g.play(g.think(if (g.turn == 0) a else b, r)))
+        return g.winner
+    }
+
+    @Test fun hardTicTacToeNeverLosesClassic() {
+        val r = Random(1)
+        repeat(150) { assertNotEquals(1, match(Level.HARD, if (it % 2 == 0) Level.EASY else Level.MEDIUM, false, r)) }
+        repeat(20) { assertEquals(-1, match(Level.HARD, Level.HARD, false, r)) }
+    }
+
+    @Test fun twistLevelsAreInOrder() {
+        val r = Random(2)
+        val w = (1..40).map { match(Level.HARD, Level.EASY, true, r) }
+        println("twist hard v easy: ${w.groupingBy { it }.eachCount()}")
+        assertTrue(w.count { it == 0 } > w.count { it == 1 } * 3)
+    }
+
+    // ---- Four in a Row ----
+    @Test fun fourFindsEveryDirection() {
+        fun play(vararg c: Int): FourInARow { val g = FourInARow(); c.forEach { assertTrue(g.play(it) >= 0) }; return g }
+        assertEquals(0, play(0, 0, 1, 1, 2, 2, 3).winner)
+        assertEquals(0, play(0, 1, 0, 1, 0, 1, 0).winner)
+        assertEquals(0, play(0, 1, 1, 2, 2, 3, 2, 3, 3, 6, 3).winner)
+        assertEquals(0, play(6, 5, 5, 4, 4, 3, 4, 3, 3, 0, 3).winner)
+        assertEquals(4, play(0, 1, 0, 1, 0, 1, 0).win!!.size)
+        val full = play(0, 0, 0, 0, 0, 0); assertEquals(-1, full.play(0))
+    }
+
+    private fun four(a: Level, b: Level, r: Random): Int {
+        val g = FourInARow(r.nextInt(2))
+        while (!g.isOver) assertTrue(g.play(g.think(if (g.turn == 0) a else b, r)) >= 0)
+        return g.winner
+    }
+
+    @Test fun fourTakesWinsAndBlocks() {
+        val g = FourInARow().apply { listOf(0, 6, 0, 6, 0).forEach { play(it) } }
+        assertEquals(0, g.think(Level.HARD)); assertEquals(0, g.think(Level.MEDIUM))
+        g.play(6 - 1); assertEquals(0, g.think(Level.MEDIUM))
+    }
+
+    @Test fun fourLevelsAreInOrder() {
+        val r = Random(3)
+        val he = (1..12).map { four(Level.HARD, Level.EASY, r) }.count { it == 0 }
+        val hm = (1..12).map { four(Level.HARD, Level.MEDIUM, r) }
+        println("four: hard beat easy $he/12, hard v medium ${hm.groupingBy { it }.eachCount()}")
+        assertTrue(he >= 11); assertTrue(hm.count { it == 0 } > hm.count { it == 1 })
+        val t = System.nanoTime(); FourInARow().think(Level.HARD); println("hard first move ${(System.nanoTime() - t) / 1_000_000} ms")
+    }
+
+    // ---- Tanks ----
+    private fun Tanks.settle() { var n = 0; while (phase == Tanks.Phase.FLIGHT || phase == Tanks.Phase.SETTLE) { update(0.05f); check(n++ < 2000) { "shot never ended" } } }
+
+    @Test fun everyWeaponFinishesAndKeepsGroundInRange() {
+        repeat(150) { seed ->
+            val g = Tanks(Random(seed)); val r = Random(seed)
+            repeat(12) {
+                if (g.phase != Tanks.Phase.AIM) g.advance()
+                val w = Weapon.values()[r.nextInt(5)]
+                g.select(w); val chosen = g.current.weapon; val me = g.current; val before = me.ammo[chosen.ordinal]
+                g.aim(r.nextInt(181), r.nextInt(10, 101)); g.fire()
+                if (chosen != Weapon.SHELL) assertEquals(before - 1, me.ammo[chosen.ordinal])
+                g.settle()
+                assertTrue(g.ground.all { it in Tanks.TOP..Tanks.FLOOR })
+                for (t in g.tanks) { assertEquals(g.ground[t.x], t.y, 0.01f); assertTrue(t.hp in 0..100) }
+            }
+        }
+    }
+
+    @Test fun craterDigsAndDirtBuilds() {
+        for (w in listOf(Weapon.SHELL, Weapon.DIRT)) {
+            var checked = 0
+            repeat(20) { seed ->
+                val g = Tanks(Random(seed)); val (x, _) = g.trace(80, 50) ?: return@repeat
+                val before = g.ground[x.toInt()]
+                g.select(w); g.aim(80, 50); g.fire(); g.settle()
+                val after = g.ground[x.toInt()]
+                if (w == Weapon.SHELL && before < 550) { assertTrue(after > before + 20); checked++ }
+                if (w == Weapon.DIRT && before > 250) { assertTrue(after < before - 20); checked++ }
+            }
+            assertTrue(checked > 5)
+        }
+    }
+
+    private fun duel(a: Level, b: Level, seed: Int): Pair<Int, Int> {
+        val g = Tanks(Random(seed)); var shots = 0
+        while (g.phase != Tanks.Phase.MATCH_OVER) {
+            if (g.phase == Tanks.Phase.ROUND_OVER) g.advance()
+            val p = g.copy().plan(if (g.turn == 0) a else b)
+            g.select(p.weapon); g.aim(p.angle, p.power); g.fire(); g.settle()
+            check(++shots < 400) { "match never ended" }
+        }
+        assertEquals(2, g.wins.max()); return (if (g.wins[0] == 2) 0 else 1) to shots
+    }
+
+    @Test fun tankLevelsAreInOrderAndMatchesEnd() {
+        fun run(a: Level, b: Level): Int { val m = (1..30).map { duel(a, b, it) }
+            println("tanks $a v $b: ${m.count { it.first == 0 }}/30, ${m.sumOf { it.second } / 30} shots a match"); return m.count { it.first == 0 } }
+        assertTrue(run(Level.HARD, Level.EASY) >= 26)
+        assertTrue(run(Level.HARD, Level.MEDIUM) >= 18)
+        assertTrue(run(Level.MEDIUM, Level.EASY) >= 18)
+    }
+
+    // ---- Saving ----
+    @Test fun savesComeBackTheSame() {
+        val t = TicTacToe(true).apply { listOf(0, 1, 2, 4, 3, 5, 8).forEach { play(it) } }
+        assertEquals(t.encode(), TicTacToe.decode(t.encode())!!.encode())
+        val f = FourInARow().apply { listOf(3, 3, 2, 1, 6).forEach { play(it) } }
+        assertEquals(f.encode(), FourInARow.decode(f.encode())!!.encode())
+        val g = Tanks(Random(5)); val start = g.encode()
+        assertEquals(start, Tanks.decode(start)!!.encode())
+        g.fire(); g.update(0.1f); assertEquals("mid-shot saves the turn start", start, g.encode())
+        g.settle(); assertEquals(g.encode(), Tanks.decode(g.encode())!!.encode())
+        for (bad in listOf("", "x", "1;2", "9;9;9;9", "0;0;1,1;2")) {
+            assertNull(TicTacToe.decode(bad)); assertNull(FourInARow.decode(bad)); assertNull(Tanks.decode(bad))
+        }
+    }
+}

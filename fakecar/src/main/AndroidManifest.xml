@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="FAKE CAR (Mac testing only)">
+        <service android:name="com.saicmotor.service.vehicle.FakeHub" android:exported="true">
+            <intent-filter><action android:name="com.saicmotor.service.vehicle.VehicleService" /></intent-filter>
+        </service>
+        <receiver android:name="com.saicmotor.service.vehicle.GearReceiver" android:exported="true" />
+    </application>
+</manifest>
