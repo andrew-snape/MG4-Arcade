@@ -4,11 +4,11 @@ Three touch games for the MG4's centre screen, **playable only when the car is i
 
 ![A triple shot landing in Tanks](docs/screenshots/tanks-triple.png)
 
-> **Status: 1.0.0, not yet tried in a car.** It has been tested on an Android 9 emulator set to the MG4's screen size, with a stand-in for the car's gear signal. Smoothness, sound and the Park lock still need checking in a real car.
+> **Status: 1.1.0, not yet tried in a car.** It has been tested on an Android 9 emulator set to the MG4's screen size, with a stand-in for the car's gear signal. Smoothness, sound and the Park lock still need checking in a real car.
 
 ## The games
 
-Every game has a two-player mode on the one screen, or you can play against the car on Easy, Medium or Hard. Unfinished games are saved.
+**Every game is for 1 or 2 players.** Play the car on Easy, Medium or Hard, or take turns on the one screen with your own player names. Unfinished games are saved.
 
 ![Main menu](docs/screenshots/menu.png)
 
@@ -21,6 +21,7 @@ Turn-based artillery in the style of the 1990s classics. Best of three rounds.
 - **Aim:** drag back anywhere on the landscape, like a slingshot. Fine-tune with the + and − buttons, then press FIRE.
 - **Wind** changes every turn, and the dots show only the start of the shot's path.
 - **The hills blow apart**, so you can dig through one or drop a tank into a crater.
+- **Sharing the screen:** a banner shows whose turn it is, the controls change to that player's colour, and FIRE swaps to their side of the car.
 - **Three landscapes:** night, desert and snow.
 
 | Weapon | What it does | Per round |

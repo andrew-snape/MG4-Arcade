@@ -38,18 +38,21 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
     private var wait = 0f
     private var shownAngle = floatArrayOf(g.tanks[0].angle.toFloat(), g.tanks[1].angle.toFloat())
     private var pull: FloatArray? = null
+    /** Seconds left on the "whose turn" banner. Two-player games only. */
+    private var banner = if (level == Level.HUMAN) BANNER else 0f
 
     private val carsTurn get() = level != Level.HUMAN && g.turn == 1 && g.phase == Tanks.Phase.AIM
     private val canAim get() = g.phase == Tanks.Phase.AIM && !carsTurn
-    override val moving get() = carsTurn || booms.isNotEmpty() || g.phase == Tanks.Phase.FLIGHT || g.phase == Tanks.Phase.SETTLE
+    override val moving get() = carsTurn || banner > 0 || booms.isNotEmpty() || g.phase == Tanks.Phase.FLIGHT || g.phase == Tanks.Phase.SETTLE
 
     init { g.events.clear(); paintScene() }
 
     override fun save() = app.store.put(Game.TANKS.key, level, g.wins, g.encode())
-    private fun name(p: Int) = if (level == Level.HUMAN) (if (p == 0) "Blue" else "Orange") else if (p == 0) "You" else "The car"
+    private fun name(p: Int) = app.store.label(p, level)
 
     override fun update(dt: Float) {
         val before = g.phase
+        if (banner > 0) banner -= dt
         g.update(dt)
         booms.forEach { it.age += dt }; booms.removeAll { it.age > 0.55f }
         handleEvents()
@@ -57,9 +60,12 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
             if (g.phase == Tanks.Phase.ROUND_OVER || g.phase == Tanks.Phase.MATCH_OVER)
                 app.sfx.play(if (g.roundWinner < 0) Sfx.Id.DRAW else if (g.roundWinner == 1 && level != Level.HUMAN) Sfx.Id.LOSE else Sfx.Id.WIN)
             if (g.phase != Tanks.Phase.FLIGHT && g.phase != Tanks.Phase.SETTLE) save()
+            if (g.phase == Tanks.Phase.AIM) newTurn()
         }
         if (carsTurn) carTurn(dt)
     }
+
+    private fun newTurn() { if (level == Level.HUMAN) banner = BANNER }
 
     private fun handleEvents() {
         var redraw = false
@@ -85,7 +91,7 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
     }
 
     // ---- Aiming ----
-    override fun down(x: Float, y: Float) { if (canAim && y > 110 && y < BAR) pull = floatArrayOf(x, y, x, y) }
+    override fun down(x: Float, y: Float) { banner = 0f; if (canAim && y > 110 && y < BAR) pull = floatArrayOf(x, y, x, y) }
 
     override fun drag(x: Float, y: Float) {
         val p = pull ?: return
@@ -127,6 +133,10 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
         }
         drawTop(ui)
         if (g.phase == Tanks.Phase.ROUND_OVER || g.phase == Tanks.Phase.MATCH_OVER) drawResult(ui) else drawControls(ui)
+        if (banner > 0 && g.phase == Tanks.Phase.AIM) {
+            ui.rect(W / 2 - 400, 215f, W / 2 + 400, 365f, C.shade(C.PLAYER[g.turn], 0.6f), 26f)
+            ui.text("${name(g.turn)}'s turn", W / 2, 290f, 80f, max = 740f)
+        }
     }
 
     private fun drawTop(ui: Ui) {
@@ -135,7 +145,7 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
         for (p in 0..1) {
             val l = if (p == 0) 190f else W - 580
             val t = g.tanks[p]
-            ui.text(name(p), l, 28f, 28f, C.PLAYER[p], Paint.Align.LEFT)
+            ui.text(name(p), l, 28f, 28f, C.PLAYER[p], Paint.Align.LEFT, max = 310f)
             for (n in 0..1) ui.circle(l + 340 + n * 34, 28f, 11f, if (g.wins[p] > n) C.GOLD else C.KEY)
             ui.rect(l, 52f, l + 385, 86f, C.KEY, 6f)
             if (t.hp > 0) ui.rect(l, 52f, l + 385 * t.hp / 100f, 86f, C.PLAYER[p], 6f)
@@ -153,7 +163,11 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
     }
 
     private fun drawControls(ui: Ui) {
-        ui.rect(0f, BAR, W, 720f, C.BG)
+        val shared = level == Level.HUMAN
+        // Two players: the bar takes the player's colour, and FIRE swaps to their side of the car.
+        val flip = shared && g.turn == 0
+        val move = if (flip) 272f else 0f
+        ui.rect(0f, BAR, W, 720f, if (shared) C.shade(C.PLAYER[g.turn], 0.4f) else C.BG)
         val t = g.current; val on = canAim
         fun dial(id: String, l: Float, label: String, value: String, less: () -> Unit, more: () -> Unit) {
             ui.button("$id-", l, BAR + 8, 88f, 96f, "−", size = 48f, enabled = on, repeats = true) { less() }
@@ -161,23 +175,23 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
             ui.button("$id+", l + 202, BAR + 8, 88f, 96f, "+", size = 48f, enabled = on, repeats = true) { more() }
         }
         // Plus always tips the barrel left, minus right, so it matches what you see for both tanks.
-        dial("angle", 14f, "Angle", "${t.angle}°", { g.aim(t.angle - 1, t.power) }, { g.aim(t.angle + 1, t.power) })
-        dial("power", 324f, "Power", "${t.power}", { g.aim(t.angle, t.power - 1) }, { g.aim(t.angle, t.power + 1) })
+        dial("angle", 14f + move, "Angle", "${t.angle}°", { g.aim(t.angle - 1, t.power) }, { g.aim(t.angle + 1, t.power) })
+        dial("power", 324f + move, "Power", "${t.power}", { g.aim(t.angle, t.power - 1) }, { g.aim(t.angle, t.power + 1) })
         Weapon.values().forEachIndexed { i, w ->
             val left = t.ammo[i]
-            ui.button(w.name, 636f + i * 172, BAR + 8, 164f, 96f, w.label, size = 26f, sub = if (w == Weapon.SHELL) "Unlimited" else "$left left", selected = t.weapon == w, enabled = on && left > 0) { g.select(w) }
+            ui.button(w.name, 636f + move + i * 172, BAR + 8, 164f, 96f, w.label, size = 26f, sub = if (w == Weapon.SHELL) "Unlimited" else "$left left", selected = t.weapon == w, enabled = on && left > 0) { g.select(w) }
         }
-        ui.button("fire", W - 272, BAR + 8, 258f, 96f, if (carsTurn) "Car's turn" else "FIRE", C.STOP, 42f, enabled = on) { g.fire(); handleEvents() }
+        ui.button("fire", if (flip) 14f else W - 272, BAR + 8, 258f, 96f, if (carsTurn) "Car's turn" else "FIRE", C.STOP, 42f, enabled = on) { g.fire(); handleEvents() }
     }
 
     private fun drawResult(ui: Ui) {
         val done = g.phase == Tanks.Phase.MATCH_OVER
         val w = g.roundWinner
         ui.rect(W / 2 - 420, 190f, W / 2 + 420, 560f, Color.argb(240, 29, 38, 56), 26f)
-        val verb = if (w >= 0 && name(w) == "You") "win" else "wins"
+        val verb = if (w == 0 && level != Level.HUMAN) "win" else "wins"
         ui.text(if (w < 0) "Both tanks out!" else "${name(w)} $verb ${if (done) "the match!" else "round ${g.round}"}", W / 2, 265f, 60f, if (w < 0) C.TEXT else C.PLAYER[w], max = 780f)
         ui.text(if (w < 0) "Nobody scores. Play that round again." else "${name(0)} ${g.wins[0]}  –  ${g.wins[1]} ${name(1)}", W / 2, 345f, 38f, heavy = false)
-        ui.button("next", W / 2 - 210, 405f, 420f, 125f, if (done) "Rematch" else "Next round", C.GO, 44f) { g.advance(); handleEvents(); asked = false; save() }
+        ui.button("next", W / 2 - 210, 405f, 420f, 125f, if (done) "Rematch" else "Next round", C.GO, 44f) { g.advance(); handleEvents(); asked = false; newTurn(); save() }
     }
 
     /** Paints sky and ground at half size, so they show as chunky pixels. */
@@ -219,6 +233,7 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
     private companion object {
         const val W = ArcadeView.W
         const val BAR = 608f
+        const val BANNER = 1.4f
         const val PW = Tanks.W / 2
         const val PH = Tanks.H / 2
         private fun c(s: String) = Color.parseColor(s)

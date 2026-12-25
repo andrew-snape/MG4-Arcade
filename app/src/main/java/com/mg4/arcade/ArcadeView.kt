@@ -1,10 +1,15 @@
 package com.mg4.arcade
 
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Canvas
 import android.os.SystemClock
+import android.text.InputFilter
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.LinearLayout
 import java.util.concurrent.Executors
 import kotlin.math.min
 
@@ -35,7 +40,7 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
             if (field == value) return
             field = value
             letGo()
-            if (value != Park.PARKED) { sfx.stopAll(); screen.save() }
+            if (value != Park.PARKED) { sfx.stopAll(); screen.save(); namesDialog?.dismiss() }
             lastFrame = 0
             invalidate()
         }
@@ -43,7 +48,37 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
 
     fun show(s: Screen) { letGo(); screen = s; invalidate() }
     fun save() = screen.save()
-    fun close() { thinker.shutdownNow() }
+    private var namesDialog: AlertDialog? = null
+
+    /** Asks for both names. Closes by itself if the car leaves Park. */
+    fun askNames() {
+        if (!open || namesDialog != null) return
+        val fields = List(2) { p ->
+            EditText(context).apply {
+                hint = Store.DEFAULT_NAMES[p]
+                setText(store.name(p).takeIf { it != Store.DEFAULT_NAMES[p] } ?: "")
+                textSize = 30f; setTextColor(C.PLAYER[p]); setSingleLine()
+                filters = arrayOf(InputFilter.LengthFilter(10))
+                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or if (p == 0) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
+            }
+        }
+        val row = LinearLayout(context).apply {
+            setPadding(40, 20, 40, 0)
+            for (f in fields) addView(f, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        namesDialog = AlertDialog.Builder(context, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Player names").setView(row).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ -> if (open) fields.forEachIndexed { p, f -> store.setName(p, f.text.toString()) } }
+            .setOnDismissListener { namesDialog = null; invalidate() }
+            .show()
+        // Android's own buttons are too small to hit in a car.
+        for (which in intArrayOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)) namesDialog?.getButton(which)?.apply {
+            textSize = 28f; setTextColor(C.TEXT); isAllCaps = false
+            minWidth = 200; minHeight = 88
+        }
+    }
+
+    fun close() { namesDialog?.dismiss(); thinker.shutdownNow() }
     fun quit() { screen.save(); exit() }
 
     fun back() { if (!open || screen is MenuScreen) quit() else screen.back() }

@@ -10,6 +10,13 @@ class Store(context: Context) {
         get() = prefs.getBoolean("sound", true)
         set(v) = prefs.edit().putBoolean("sound", v).apply()
 
+    /** Names for two-player games. */
+    fun name(player: Int): String = cleanName(prefs.getString("name$player", "") ?: "", DEFAULT_NAMES[player])
+    fun setName(player: Int, typed: String) = prefs.edit().putString("name$player", cleanName(typed, "")).apply()
+    /** What to call a player in this kind of game. */
+    fun label(player: Int, level: Level): String =
+        if (level == Level.HUMAN) name(player) else if (player == 0) "You" else "The car"
+
     class Saved(val level: Level, val score: IntArray, val game: String)
 
     fun put(name: String, level: Level, score: IntArray, game: String) =
@@ -19,4 +26,6 @@ class Store(context: Context) {
         val p = prefs.getString(name, null)!!.split('|')
         Saved(Level.valueOf(p[0]), ints(p[1]).toIntArray().also { require(it.size == 2) }, p[2])
     }.getOrNull()
+
+    companion object { val DEFAULT_NAMES = arrayOf("Blue", "Orange") }
 }

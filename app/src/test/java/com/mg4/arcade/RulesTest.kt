@@ -141,6 +141,12 @@ class RulesTest {
         assertTrue(run(Level.MEDIUM, Level.EASY) >= 18)
     }
 
+    @Test fun namesAreTidied() {
+        assertEquals("Sam", cleanName("  Sam\n", "Blue"))
+        assertEquals("Blue", cleanName("   ", "Blue")); assertEquals("", cleanName("", ""))
+        assertEquals("Christophe", cleanName("Christopher|x", "Blue"))
+    }
+
     // ---- Saving ----
     @Test fun savesComeBackTheSame() {
         val t = TicTacToe(true).apply { listOf(0, 1, 2, 4, 3, 5, 8).forEach { play(it) } }

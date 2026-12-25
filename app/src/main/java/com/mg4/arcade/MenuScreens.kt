@@ -36,9 +36,10 @@ class MenuScreen(app: ArcadeView) : Screen(app) {
                     drawMark(ui, 0, cx, 325f, 22f, 10f); drawMark(ui, 1, cx + 70, 255f, 22f, 10f); drawMark(ui, 0, cx - 70, 395f, 22f, 10f)
                 }
             }
-            ui.text(g.title, cx, 510f, 50f, max = w - 40)
+            ui.text(g.title, cx, 490f, 50f, max = w - 40)
+            ui.text("1 or 2 players", cx, 610f, 30f)
             val saved = app.store.get(g.key)
-            ui.text(if (saved != null && canResume(g, saved.game)) "Game in progress" else g.blurb, cx, 575f, 30f, if (saved != null && canResume(g, saved.game)) C.GOLD else C.DIM, heavy = false, max = w - 40)
+            ui.text(if (saved != null && canResume(g, saved.game)) "Game in progress" else g.blurb, cx, 550f, 30f, if (saved != null && canResume(g, saved.game)) C.GOLD else C.DIM, heavy = false, max = w - 40)
         }
     }
 }
@@ -80,8 +81,11 @@ class SetupScreen(app: ArcadeView, private val game: Game) : Screen(app) {
             ui.button("classic", W / 2 - 480, 300f, 460f, 110f, "Classic", size = 34f, sub = "The one you know", selected = !twist) { twist = false }
             ui.button("twist", W / 2 + 20, 300f, 460f, 110f, "Twist", size = 34f, sub = "3 pieces each, oldest vanishes", selected = twist) { twist = true }
         }
-        ui.text(if (saved != null) "Or start a new game" else "Who's playing?", W / 2, top - 48, 32f, C.DIM, heavy = false)
-        ui.button("p2", 60f, top, 560f, 150f, "2 players", C.PLAYER[0].let { C.shade(it, 0.7f) }, 42f, sub = "Take turns on this screen") { start(Level.HUMAN) }
+        if (saved != null && game != Game.TTT) ui.text("Or start a new game", W / 2, 360f, 32f, C.DIM, heavy = false)
+        ui.text("1 player", 1180f, top - 40, 38f)
+        ui.text("2 players", 340f, top - 40, 38f)
+        ui.button("names", W - 340, 26f, 300f, 96f, "Player names", size = 30f) { app.askNames() }
+        ui.button("p2", 60f, top, 560f, 150f, "${app.store.name(0)} v ${app.store.name(1)}", C.shade(C.PLAYER[0], 0.7f), 42f, sub = "Take turns on this screen") { start(Level.HUMAN) }
         listOf(Level.EASY, Level.MEDIUM, Level.HARD).forEachIndexed { i, l ->
             ui.button(l.name, 650f + i * 360, top, 340f, 150f, l.label, C.shade(C.PLAYER[1], 0.65f), 42f, sub = "Play the car") { start(l) }
         }
@@ -128,7 +132,7 @@ abstract class BoardScreen(app: ArcadeView, private val game: Game, val level: L
     }
 
     override fun save() = app.store.put(game.key, level, score, encode())
-    private fun name(p: Int) = if (level == Level.HUMAN) (if (p == 0) "Blue" else "Orange") else if (p == 0) "You" else "The car"
+    private fun name(p: Int) = app.store.label(p, level)
 
     protected fun drawSides(ui: Ui, note: String? = null) {
         ui.button("back", 40f, 26f, 180f, 96f, "Back") { back() }
@@ -137,10 +141,10 @@ abstract class BoardScreen(app: ArcadeView, private val game: Game, val level: L
             val mine = !over && turn == p
             ui.rect(l, 230f, l + 400, 490f, C.PANEL, 18f)
             if (mine || (over && winner == p)) { ui.paint.style = android.graphics.Paint.Style.STROKE; ui.paint.strokeWidth = 7f; ui.paint.color = C.PLAYER[p]; ui.canvas.drawRoundRect(l, 230f, l + 400, 490f, 18f, 18f, ui.paint) }
-            ui.text(name(p), l + 200, 285f, 44f, C.PLAYER[p])
+            ui.text(name(p), l + 200, 285f, 44f, C.PLAYER[p], max = 360f)
             ui.text("${score[p]}", l + 200, 372f, 88f)
             val state = when {
-                over && winner == p -> if (name(p) == "You") "You win!" else "Wins!"
+                over && winner == p -> if (level != Level.HUMAN && p == 0) "You win!" else "Wins!"
                 over && winner < 0 -> "Draw"
                 mine && p == 1 && level != Level.HUMAN -> "Thinking…"
                 mine -> "Your turn"
