@@ -61,9 +61,15 @@ It's written for one car: an Australian MG4 on **SWI165** firmware (Android 9, 1
 
 This is a hobby project with no connection to MG or SAIC. Install it at your own risk.
 
+## Install it
+
+1. Download the APK from [Releases](https://github.com/andrew-snape/MG4-Arcade/releases).
+2. Copy it to a USB stick and plug that into the car's USB-A port.
+3. While parked, open the APK in the car's Files app, then tap Install.
+
 ## Build it
 
-There's no ready-made download yet. You need JDK 17 or later and the Android SDK (platform 35).
+You need JDK 17 or later and the Android SDK (platform 35).
 
 ```sh
 ./gradlew :app:testDebugUnitTest   # run the rule tests
@@ -71,8 +77,6 @@ There's no ready-made download yet. You need JDK 17 or later and the Android SDK
 ```
 
 `scripts/release.sh` makes the smaller signed version. It needs the AOSP platform key pair, which isn't included; set `KEYS` to the folder that holds it. That's the version meant for the car. Whether a debug build can read the gear there is unknown.
-
-To install, copy the APK to a USB stick and open it in the car's Files app.
 
 ## Try it on an emulator
 
