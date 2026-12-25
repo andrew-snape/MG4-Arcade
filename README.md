@@ -24,6 +24,8 @@ Turn-based artillery in the style of the 1990s classics. Best of three rounds.
 - **Sharing the screen:** a banner shows whose turn it is, the controls change to that player's colour, and FIRE swaps to their side of the car.
 - **Three landscapes:** night, desert and snow.
 
+![Orange's turn in a two-player match](docs/screenshots/tanks-two-players.png)
+
 | Weapon | What it does | Per round |
 |---|---|---|
 | Shell | Standard shot | Unlimited |
