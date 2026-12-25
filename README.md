@@ -4,11 +4,13 @@ Three touch games for the MG4's centre screen, **playable only when the car is i
 
 ![A triple shot landing in Tanks](docs/screenshots/tanks-triple.png)
 
-> **Status: 1.1.0, not yet tried in a car.** It has been tested on an Android 9 emulator set to the MG4's screen size, with a stand-in for the car's gear signal. Smoothness, sound and the Park lock still need checking in a real car.
+> **Status: 1.2.0, not yet tried in a car.** It has been tested on an Android 9 emulator set to the MG4's screen size, with a stand-in for the car's gear signal. Smoothness, sound and the Park lock still need checking in a real car.
 
 ## The games
 
 **Every game is for 1 or 2 players.** Play the car on Easy, Medium or Hard, or take turns on the one screen with your own player names. Unfinished games are saved.
+
+**The driver is on the right**, as in a right-hand-drive car: the first player's tank, score and FIRE button are on that side in every game.
 
 ![Main menu](docs/screenshots/menu.png)
 
@@ -60,7 +62,7 @@ Play the classic game, or **Twist**: you each keep only three pieces, and placin
 
 ## Will it work in my car?
 
-It's written for one car: an Australian MG4 on **SWI165** firmware (Android 9, 1778 × 720). It relies on SAIC's vehicle service, so other versions may simply stay on the lock screen.
+It's written for one car: an Australian MG4 on **SWI165** firmware (Android 9, 1920 × 720 with MG's own bars hidden). It relies on SAIC's vehicle service, so other versions may simply stay on the lock screen.
 
 This is a hobby project with no connection to MG or SAIC. Install it at your own risk.
 

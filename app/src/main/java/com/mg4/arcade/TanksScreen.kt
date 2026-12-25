@@ -143,7 +143,7 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
         ui.rect(0f, 0f, W, 100f, Color.argb(215, 16, 20, 31))
         ui.button("back", 14f, 8f, 150f, 84f, "Back", size = 28f) { back() }
         for (p in 0..1) {
-            val l = if (p == 0) 190f else W - 580
+            val l = if (p == 0) W - 580 else 190f // player 0 is the driver, on the right
             val t = g.tanks[p]
             ui.text(name(p), l, 28f, 28f, C.PLAYER[p], Paint.Align.LEFT, max = 310f)
             for (n in 0..1) ui.circle(l + 340 + n * 34, 28f, 11f, if (g.wins[p] > n) C.GOLD else C.KEY)
@@ -165,7 +165,7 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
     private fun drawControls(ui: Ui) {
         val shared = level == Level.HUMAN
         // Two players: the bar takes the player's colour, and FIRE swaps to their side of the car.
-        val flip = shared && g.turn == 0
+        val flip = shared && g.turn == 1
         val move = if (flip) 272f else 0f
         ui.rect(0f, BAR, W, 720f, if (shared) C.shade(C.PLAYER[g.turn], 0.4f) else C.BG)
         val t = g.current; val on = canAim
@@ -190,7 +190,7 @@ class TanksScreen(app: ArcadeView, private val g: Tanks, private val level: Leve
         ui.rect(W / 2 - 420, 190f, W / 2 + 420, 560f, Color.argb(240, 29, 38, 56), 26f)
         val verb = if (w == 0 && level != Level.HUMAN) "win" else "wins"
         ui.text(if (w < 0) "Both tanks out!" else "${name(w)} $verb ${if (done) "the match!" else "round ${g.round}"}", W / 2, 265f, 60f, if (w < 0) C.TEXT else C.PLAYER[w], max = 780f)
-        ui.text(if (w < 0) "Nobody scores. Play that round again." else "${name(0)} ${g.wins[0]}  –  ${g.wins[1]} ${name(1)}", W / 2, 345f, 38f, heavy = false)
+        ui.text(if (w < 0) "Nobody scores. Play that round again." else "${name(1)} ${g.wins[1]}  –  ${g.wins[0]} ${name(0)}", W / 2, 345f, 38f, heavy = false)
         ui.button("next", W / 2 - 210, 405f, 420f, 125f, if (done) "Rematch" else "Next round", C.GO, 44f) { g.advance(); handleEvents(); asked = false; newTurn(); save() }
     }
 

@@ -24,7 +24,7 @@ class MenuScreen(app: ArcadeView) : Screen(app) {
             when (g) {
                 Game.TANKS -> {
                     ui.rect(cx - 190, 400f, cx + 190, 420f, C.GO, 6f)
-                    drawTank(ui, cx - 110, 400f, 40f, C.PLAYER[0], 1.9f); drawTank(ui, cx + 115, 400f, 145f, C.PLAYER[1], 1.9f)
+                    drawTank(ui, cx - 110, 400f, 40f, C.PLAYER[1], 1.9f); drawTank(ui, cx + 115, 400f, 145f, C.PLAYER[0], 1.9f)
                     for (n in 0..4) ui.circle(cx - 40 + n * 24, 285f - 18 * (2 - kotlin.math.abs(n - 2)), 6f, C.GOLD)
                 }
                 Game.FOUR -> for (r in 0..2) for (c in 0..3) {
@@ -85,7 +85,7 @@ class SetupScreen(app: ArcadeView, private val game: Game) : Screen(app) {
         ui.text("1 player", 1180f, top - 40, 38f)
         ui.text("2 players", 340f, top - 40, 38f)
         ui.button("names", W - 340, 26f, 300f, 96f, "Player names", size = 30f) { app.askNames() }
-        ui.button("p2", 60f, top, 560f, 150f, "${app.store.name(0)} v ${app.store.name(1)}", C.shade(C.PLAYER[0], 0.7f), 42f, sub = "Take turns on this screen") { start(Level.HUMAN) }
+        ui.button("p2", 60f, top, 560f, 150f, "${app.store.name(1)} v ${app.store.name(0)}", C.shade(C.PLAYER[0], 0.7f), 42f, sub = "Take turns on this screen") { start(Level.HUMAN) }
         listOf(Level.EASY, Level.MEDIUM, Level.HARD).forEachIndexed { i, l ->
             ui.button(l.name, 650f + i * 360, top, 340f, 150f, l.label, C.shade(C.PLAYER[1], 0.65f), 42f, sub = "Play the car") { start(l) }
         }
@@ -137,7 +137,7 @@ abstract class BoardScreen(app: ArcadeView, private val game: Game, val level: L
     protected fun drawSides(ui: Ui, note: String? = null) {
         ui.button("back", 40f, 26f, 180f, 96f, "Back") { back() }
         for (p in 0..1) {
-            val l = if (p == 0) 40f else W - 440
+            val l = if (p == 0) W - 440 else 40f // player 0 is the driver, on the right
             val mine = !over && turn == p
             ui.rect(l, 230f, l + 400, 490f, C.PANEL, 18f)
             if (mine || (over && winner == p)) { ui.paint.style = android.graphics.Paint.Style.STROKE; ui.paint.strokeWidth = 7f; ui.paint.color = C.PLAYER[p]; ui.canvas.drawRoundRect(l, 230f, l + 400, 490f, 18f, 18f, ui.paint) }

@@ -111,9 +111,10 @@ class RulesTest {
         for (w in listOf(Weapon.SHELL, Weapon.DIRT)) {
             var checked = 0
             repeat(20) { seed ->
-                val g = Tanks(Random(seed)); val (x, _) = g.trace(80, 50) ?: return@repeat
+                val g = Tanks(Random(seed)); val (x, y) = g.trace(100, 50) ?: return@repeat
                 val before = g.ground[x.toInt()]
-                g.select(w); g.aim(80, 50); g.fire(); g.settle()
+                if (y < before) return@repeat // burst against a tank, above the ground
+                g.select(w); g.aim(100, 50); g.fire(); g.settle()
                 val after = g.ground[x.toInt()]
                 if (w == Weapon.SHELL && before < 550) { assertTrue(after > before + 20); checked++ }
                 if (w == Weapon.DIRT && before > 250) { assertTrue(after < before - 20); checked++ }
@@ -145,6 +146,21 @@ class RulesTest {
         assertEquals("Sam", cleanName("  Sam\n", "Blue"))
         assertEquals("Blue", cleanName("   ", "Blue")); assertEquals("", cleanName("", ""))
         assertEquals("Christophe", cleanName("Christopher|x", "Blue"))
+    }
+
+    @Test fun theDriverIsOnTheRight() {
+        repeat(40) { seed -> val g = Tanks(Random(seed)); assertTrue(g.tanks[0].x > Tanks.W / 2 && g.tanks[1].x < Tanks.W / 2)
+            assertTrue(g.tanks[0].angle > 90 && g.tanks[1].angle < 90) }
+    }
+
+    @Test fun anOlderSavedMatchIsTurnedRound() {
+        val g = Tanks(Random(9)); g.aim(120, 70)
+        val p = g.encode().split(';')
+        // The same match as 1.1.0 kept it: player 0 on the left
+        val h = p[0].split(',').toMutableList().also { it[2] = "${-g.wind}" }
+        fun turned(t: String) = t.split(',').toMutableList().also { it[0] = "${Tanks.W - 1 - it[0].toInt()}"; it[2] = "${180 - it[2].toInt()}" }.joinToString(",")
+        val old = listOf(h.joinToString(","), turned(p[1]), turned(p[2]), p[3].split(',').reversed().joinToString(",")).joinToString(";")
+        assertNotEquals(g.encode(), old); assertEquals(g.encode(), Tanks.decode(old)!!.encode())
     }
 
     // ---- Saving ----

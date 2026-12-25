@@ -43,12 +43,13 @@ sealed class TankEvent {
  * Turn-based artillery. No Android code, so the rules can be tested on the Mac.
  * The world is W x H, y pointing down; ground[x] is the height of the surface at x.
  * Angles: 0 points right, 90 straight up, 180 left.
+ * Player 0 is on the right: the driver's side in a right-hand-drive car.
  */
 class Tanks(private val rnd: Random = Random.Default) {
     enum class Phase { AIM, FLIGHT, SETTLE, ROUND_OVER, MATCH_OVER }
 
     val ground = FloatArray(W)
-    val tanks = arrayOf(Tank(200), Tank(W - 200))
+    val tanks = arrayOf(Tank(W - 200), Tank(200))
     val wins = intArrayOf(0, 0)
     val shots = mutableListOf<Shot>()
     val events = mutableListOf<TankEvent>()
@@ -77,8 +78,8 @@ class Tanks(private val rnd: Random = Random.Default) {
             for ((phase, freq, amp) in waves) h += amp * sin(phase + freq * x * 2 * PI / W)
             ground[x] = h.toFloat().coerceIn(TOP, FLOOR - 30)
         }
-        tanks[0] = Tank(rnd.nextInt(130, 420))
-        tanks[1] = Tank(rnd.nextInt(W - 420, W - 130)).apply { angle = 135 }
+        tanks[0] = Tank(rnd.nextInt(W - 420, W - 130)).apply { angle = 135 }
+        tanks[1] = Tank(rnd.nextInt(130, 420))
         for (t in tanks) {
             val h = ground[t.x]
             for (x in t.x - 60..t.x + 60) {
@@ -338,6 +339,11 @@ class Tanks(private val rnd: Random = Random.Default) {
                     }
                 }
                 ground.forEachIndexed { i, y -> this.ground[i] = y.toFloat() }
+                // Saved by 1.1.0 or older, with player 0 on the left: the same match, seen the other way round.
+                if (tanks[0].x < tanks[1].x) {
+                    this.ground.reverse(); wind = -wind
+                    for (t in tanks) { t.x = W - 1 - t.x; t.angle = 180 - t.angle }
+                }
                 for (t in tanks) t.y = this.ground[t.x]
                 lastStable = build()
             }

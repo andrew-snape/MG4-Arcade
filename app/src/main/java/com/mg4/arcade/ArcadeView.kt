@@ -59,12 +59,12 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
                 setText(store.name(p).takeIf { it != Store.DEFAULT_NAMES[p] } ?: "")
                 textSize = 30f; setTextColor(C.PLAYER[p]); setSingleLine()
                 filters = arrayOf(InputFilter.LengthFilter(10))
-                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or if (p == 0) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
+                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or if (p == 1) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
             }
         }
         val row = LinearLayout(context).apply {
             setPadding(40, 20, 40, 0)
-            for (f in fields) addView(f, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            for (f in fields.reversed()) addView(f, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         namesDialog = AlertDialog.Builder(context, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Player names").setView(row).setNegativeButton("Cancel", null)

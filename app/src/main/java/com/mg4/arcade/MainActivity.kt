@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.View
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -46,6 +47,15 @@ class MainActivity : Activity() {
         sfx = Sfx(store.sound)
         view = ArcadeView(this, store, sfx) { finish() }
         setContentView(view)
+    }
+
+    /** The whole screen: MG's side bar and banner go away. A swipe from the edge shows them for a moment. */
+    @Suppress("DEPRECATION")
+    override fun onWindowFocusChanged(focus: Boolean) {
+        super.onWindowFocusChanged(focus)
+        if (focus) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
 
     override fun onStart() { super.onStart(); visit++; handler.post(poll) }
