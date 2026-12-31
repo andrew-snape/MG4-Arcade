@@ -18,13 +18,16 @@ object C {
     /** Blue and orange stay easy to tell apart for people who are colour-blind. */
     val PLAYER = intArrayOf(Color.parseColor("#3D9BFF"), Color.parseColor("#FF9A3D"))
 
+    /** Black or white, whichever is easier to read on this colour. */
+    fun ink(c: Int) = if (Color.red(c) * 0.3f + Color.green(c) * 0.59f + Color.blue(c) * 0.11f > 150) Color.rgb(16, 20, 31) else TEXT
+    fun fade(c: Int, alpha: Int) = Color.argb(alpha.coerceIn(0, 255), Color.red(c), Color.green(c), Color.blue(c))
     fun shade(c: Int, f: Float) = Color.rgb(
         (Color.red(c) * f).toInt().coerceIn(0, 255), (Color.green(c) * f).toInt().coerceIn(0, 255), (Color.blue(c) * f).toInt().coerceIn(0, 255),
     )
 }
 
 /**
- * Drawing helpers in a fixed 1778 x 720 space, scaled to whatever the car gives us.
+ * Drawing helpers in a fixed 1920 x 720 space, scaled to whatever the car gives us.
  * Buttons are declared as they are drawn; the last frame's list is what touches are checked against.
  */
 class Ui {
@@ -76,10 +79,10 @@ class Ui {
         val o = if (down) 5f else 0f
         rect(l + 4, t + 4 + o, l + w - 4, t + h - 9 + o, face, 9f)
         if (selected) { paint.style = Paint.Style.STROKE; paint.strokeWidth = 5f; paint.color = C.GOLD; canvas.drawRoundRect(l + 2, t + 2, l + w - 2, t + h - 2, 12f, 12f, paint) }
-        val ink = if (enabled) C.TEXT else C.shade(C.DIM, 0.65f)
+        val ink = if (enabled) C.ink(face) else C.shade(C.DIM, 0.65f)
         val cy = t + h / 2 - 3 + o
         if (sub == null) text(label, l + w / 2, cy, size, ink, max = w - 24)
-        else { text(label, l + w / 2, cy - 15, size, ink, max = w - 24); text(sub, l + w / 2, cy + 20, 22f, if (enabled) C.TEXT else ink, heavy = false, max = w - 20) }
+        else { text(label, l + w / 2, cy - 15, size, ink, max = w - 24); text(sub, l + w / 2, cy + 20, 22f, ink, heavy = false, max = w - 20) }
         if (enabled) buttons.add(Button(id, RectF(l, t, l + w, t + h), repeats, action))
     }
 }
