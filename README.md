@@ -4,11 +4,11 @@ Three touch games for the MG4's centre screen, **playable only when the car is i
 
 ![A triple shot landing in Tanks](docs/screenshots/tanks-triple.png)
 
-> **Status: 1.2.0, not yet tried in a car.** It has been tested on an Android 9 emulator set to the MG4's screen size, with a stand-in for the car's gear signal. Smoothness, sound and the Park lock still need checking in a real car.
+> **Status: 1.3.0, not yet tried in a car.** The rules are tested, and every screen has been drawn and tapped through at the MG4's screen size on simulated Android 9. Smoothness, sound and the Park lock still need checking in a real car.
 
 ## The games
 
-**Every game is for 1 or 2 players.** Play the car on Easy, Medium or Hard, or take turns on the one screen with your own player names. Unfinished games are saved.
+**Every game is for 1 or 2 players.** Play the car on Easy, Medium or Hard, or take turns on the one screen with your own player profiles. Unfinished games are saved.
 
 **The driver is on the right**, as in a right-hand-drive car: the first player's tank, score and FIRE button are on that side in every game.
 
@@ -16,12 +16,20 @@ Three touch games for the MG4's centre screen, **playable only when the car is i
 
 ### Tanks
 
-Turn-based artillery in the style of the 1990s classics. Best of three rounds.
+Turn-based artillery in the style of the 1990s classics. Best of three rounds, across the full width of the screen.
+
+![Choosing who's playing](docs/screenshots/tanks-setup.png)
+
+**Everyone gets a profile.** Up to eight people can each choose a name, one of six tanks, a colour, a pattern, a shot trail and a short or long aim guide (long is easier). Matches won are counted. Tanks differ only in looks, so it stays fair.
+
+![Editing a tank](docs/screenshots/profile.png)
 
 ![Aiming in Tanks](docs/screenshots/tanks-aim.png)
 
 - **Aim:** drag back anywhere on the landscape, like a slingshot. Fine-tune with the + and − buttons, then press FIRE.
-- **Wind** changes every turn, and the dots show only the start of the shot's path.
+- **Wind** changes every turn, and the dots show only the start of the shot's path. Your last shot stays marked, so you can correct it.
+- **Drive** left or right up to four times a round, without using your turn.
+- **Raise your shield** once a round. It soaks up the next 40 damage.
 - **The hills blow apart**, so you can dig through one or drop a tank into a crater.
 - **Sharing the screen:** a banner shows whose turn it is, the controls change to that player's colour, and FIRE swaps to their side of the car.
 - **Three landscapes:** night, desert and snow.
@@ -35,6 +43,13 @@ Turn-based artillery in the style of the 1990s classics. Best of three rounds.
 | Triple | Three small shells in a spread | 3 |
 | Roller | Lands, then rolls downhill | 2 |
 | Dirt bomb | Adds a mound of dirt, no damage | 2 |
+| Bouncer | Bounces three times before it bursts | 2 |
+| Splitter | Splits into five at the top of its path | 2 |
+| Homing | Steers towards the other tank on the way down | 1 |
+
+![Choosing a weapon](docs/screenshots/weapons.png)
+
+Driving comes from Pocket Tanks, and the shield and smoke trails from Scorched Earth.
 
 ### Four in a Row
 
@@ -85,7 +100,7 @@ You need JDK 17 or later and the Android SDK (platform 35).
 
 ## Try it on an emulator
 
-Use an Android 9 (API 28) emulator at 1778 × 720, 160 dpi. The `fakecar` module stands in for the car's vehicle service. **It is for emulators only. Never install it in a car.**
+Use an Android 9 (API 28) emulator at 1920 × 720, 160 dpi. The `fakecar` module stands in for the car's vehicle service. **It is for emulators only. Never install it in a car.**
 
 ```sh
 ./gradlew :app:installDebug :fakecar:installDebug
@@ -102,9 +117,11 @@ Plain Kotlin and Android's own drawing, with no game engine or other libraries. 
 |---|---|
 | `Tanks.kt`, `FourInARow.kt`, `TicTacToe.kt` | Rules and computer players, with no Android code |
 | `TanksScreen.kt`, `MenuScreens.kt`, `Ui.kt` | What you see |
+| `Profile.kt` | Family profiles, with no Android code |
+| `GarageScreens.kt`, `TankArt.kt` | Choosing players, editing tanks, and drawing them |
 | `ArcadeView.kt` | Touch, drawing and the lock screen |
 | `ParkLock.kt`, `SaicGearGate.kt` | Deciding whether the car is in Park |
-| `Sfx.kt`, `Store.kt` | Sounds and saved games |
+| `Sfx.kt`, `Store.kt` | Sounds, saved games and profiles |
 
 The tests cover the rules, saving, the Park lock's logic, and that harder computer players beat easier ones.
 

@@ -96,7 +96,7 @@ class RulesTest {
             val g = Tanks(Random(seed)); val r = Random(seed)
             repeat(12) {
                 if (g.phase != Tanks.Phase.AIM) g.advance()
-                val w = Weapon.values()[r.nextInt(5)]
+                val w = Weapon.values().random(r)
                 g.select(w); val chosen = g.current.weapon; val me = g.current; val before = me.ammo[chosen.ordinal]
                 g.aim(r.nextInt(181), r.nextInt(10, 101)); g.fire()
                 if (chosen != Weapon.SHELL) assertEquals(before - 1, me.ammo[chosen.ordinal])
@@ -128,6 +128,7 @@ class RulesTest {
         while (g.phase != Tanks.Phase.MATCH_OVER) {
             if (g.phase == Tanks.Phase.ROUND_OVER) g.advance()
             val p = g.copy().plan(if (g.turn == 0) a else b)
+            if (p.shield) g.raiseShield()
             g.select(p.weapon); g.aim(p.angle, p.power); g.fire(); g.settle()
             check(++shots < 400) { "match never ended" }
         }
@@ -161,6 +162,75 @@ class RulesTest {
         fun turned(t: String) = t.split(',').toMutableList().also { it[0] = "${Tanks.W - 1 - it[0].toInt()}"; it[2] = "${180 - it[2].toInt()}" }.joinToString(",")
         val old = listOf(h.joinToString(","), turned(p[1]), turned(p[2]), p[3].split(',').reversed().joinToString(",")).joinToString(";")
         assertNotEquals(g.encode(), old); assertEquals(g.encode(), Tanks.decode(old)!!.encode())
+    }
+
+    @Test fun drivingIsShortLimitedAndStaysOnTheGround() {
+        repeat(60) { seed ->
+            val g = Tanks(Random(seed)); val t = g.current; val way = if (seed % 2 == 0) -1 else 1
+            var drives = 0
+            repeat(6) {
+                val x = t.x
+                if (g.canDrive(way)) drives++
+                g.drive(way)
+                if (g.driving) { g.fire(); assertEquals("no firing on the move", Tanks.Phase.AIM, g.phase) }
+                repeat(20) { g.update(0.05f) }
+                assertFalse(g.driving); assertTrue((t.x - x) * way in 0..70)
+                assertEquals(g.ground[t.x], t.y, 0.01f); assertTrue(t.x in 0 until Tanks.W)
+            }
+            assertTrue(drives <= Tank.MOVES); assertEquals(Tank.MOVES - drives, t.moves)
+            assertEquals("still the same turn", 0, g.turn)
+        }
+    }
+
+    @Test fun tanksCannotDrivePastEachOther() {
+        repeat(20) { seed ->
+            val g = Tanks(Random(seed)); g.ground.fill(500f); g.tanks.forEach { it.y = 500f }
+            g.tanks[1].x = g.tanks[0].x - 150
+            repeat(4) { g.drive(-1); repeat(20) { g.update(0.05f) } }
+            assertEquals(100, g.tanks[0].x - g.tanks[1].x)
+        }
+    }
+
+    @Test fun aShieldSoaksUpDamageOnce() {
+        val g = Tanks(Random(1)); g.ground.fill(500f); g.tanks.forEach { it.y = 500f }
+        g.raiseShield(); g.raiseShield()
+        val me = g.current
+        assertEquals(0, me.shields); assertEquals(Tank.SHIELD, me.shield)
+        g.aim(90, 30); while (g.wind != 0 && g.trace(90, 30)!!.first.toInt() !in me.x - 60..me.x + 60) error("shot drifted")
+        g.fire(); g.settle()
+        assertTrue(me.shield < Tank.SHIELD); assertEquals(100, me.hp)
+    }
+
+    @Test fun matchesSavedBeforeTheFullScreenStillOpen() {
+        val g = Tanks(Random(4)); val p = g.encode().split(';')
+        // The same match as 1.2.0 kept it: 1778 wide, five weapons, no moves or shields
+        fun old(t: String) = t.split(',').let { listOf("${it[0].toInt() - 71}") + it.subList(1, 5) + listOf("99", "1", "3", "0", "2") }.joinToString(",")
+        val back = Tanks.decode(listOf(p[0], old(p[1]), old(p[2]), p[3].split(',').drop(71).dropLast(71).joinToString(",")).joinToString(";"))!!
+        assertEquals(g.tanks.map { it.x }, back.tanks.map { it.x }); assertEquals(Tanks.W, back.ground.size)
+        assertEquals(listOf(99, 1, 3, 0, 2, 2, 2, 1), back.current.ammo.toList()); assertEquals(Tank.MOVES, back.current.moves)
+        assertEquals(back.encode(), Tanks.decode(back.encode())!!.encode())
+    }
+
+    // ---- Profiles ----
+    @Test fun profilesComeBackTheSame() {
+        val f = Family.fresh(listOf("Andrew", "Sam"))
+        val p = f.add()!!.apply { name = "Mia, | ;"; style = Style.HOVER; pattern = Pattern.CAMO; trail = Trail.RAINBOW; longAim = true }
+        assertFalse("a new player gets their own colour", p.colour in listOf(Colour.BLUE, Colour.ORANGE))
+        f.seat(1, p.id); f.record(1, Level.HUMAN); f.record(0, Level.HARD)
+        val b = Family.decode(f.encode())!!
+        assertEquals(f.encode(), b.encode()); assertEquals("Mia, | ;", b.at(1).name); assertEquals(1, b.at(1).wins)
+        assertEquals(2, b.at(0).played); assertEquals(1, b.at(0).wins)
+        for (bad in listOf("", "x", "1,2", "1,2\njunk")) assertNull(Family.decode(bad))
+    }
+
+    @Test fun twoPeopleAlwaysHaveASeatEach() {
+        val f = Family.fresh(listOf("A", "B"))
+        f.seat(0, 2); assertEquals("B", f.at(0).name); assertEquals("they swap", "A", f.at(1).name)
+        f.remove(1); assertEquals("never fewer than two", 2, f.people.size)
+        while (f.add() != null) Unit
+        assertEquals(Family.MAX, f.people.size)
+        val r = Random(7)
+        repeat(30) { if (r.nextBoolean()) f.remove(f.people.random(r).id) else { f.add(); f.seat(r.nextInt(2), f.people.random(r).id) }; assertTrue(f.at(0) !== f.at(1)) }
     }
 
     // ---- Saving ----

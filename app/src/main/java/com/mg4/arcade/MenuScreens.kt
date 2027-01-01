@@ -18,13 +18,13 @@ class MenuScreen(app: ArcadeView) : Screen(app) {
         }
         ui.button("exit", W - 240, 26f, 180f, 96f, "Close", size = 30f) { app.quit() }
         Game.values().forEachIndexed { i, g ->
-            val l = 60f + i * 562; val w = 534f
-            ui.button(g.key, l, 160f, w, 500f, "", C.PANEL) { app.show(SetupScreen(app, g)) }
+            val l = 60f + i * 610; val w = 580f
+            ui.button(g.key, l, 160f, w, 500f, "", C.PANEL) { app.show(if (g == Game.TANKS) TanksSetupScreen(app) else SetupScreen(app, g)) }
             val cx = l + w / 2
             when (g) {
                 Game.TANKS -> {
                     ui.rect(cx - 190, 400f, cx + 190, 420f, C.GO, 6f)
-                    drawTank(ui, cx - 110, 400f, 40f, C.PLAYER[1], 1.9f); drawTank(ui, cx + 115, 400f, 145f, C.PLAYER[0], 1.9f)
+                    drawTank(ui, cx - 110, 400f, 40f, app.store.family.at(1).look, 1.9f); drawTank(ui, cx + 115, 400f, 145f, app.store.family.at(0).look, 1.9f)
                     for (n in 0..4) ui.circle(cx - 40 + n * 24, 285f - 18 * (2 - kotlin.math.abs(n - 2)), 6f, C.GOLD)
                 }
                 Game.FOUR -> for (r in 0..2) for (c in 0..3) {
@@ -50,7 +50,7 @@ fun canResume(g: Game, s: String): Boolean = when (g) {
     Game.TTT -> TicTacToe.decode(s)?.let { !it.isOver && it.moves.any { m -> m.isNotEmpty() } }
 } ?: false
 
-/** Choose an opponent, or carry on with the saved game. */
+/** Choose an opponent, or carry on with the saved game. Tanks has its own: TanksSetupScreen. */
 class SetupScreen(app: ArcadeView, private val game: Game) : Screen(app) {
     private val saved = app.store.get(game.key)?.takeIf { canResume(game, it.game) }
     private var twist = false
@@ -58,36 +58,34 @@ class SetupScreen(app: ArcadeView, private val game: Game) : Screen(app) {
 
     private fun start(level: Level) = app.show(
         when (game) {
-            Game.TANKS -> TanksScreen(app, Tanks(), level)
             Game.FOUR -> FourScreen(app, FourInARow(), level, intArrayOf(0, 0))
-            Game.TTT -> TttScreen(app, TicTacToe(twist), level, intArrayOf(0, 0))
+            else -> TttScreen(app, TicTacToe(twist), level, intArrayOf(0, 0))
         },
     )
 
-    private fun resume(s: Store.Saved) = app.show(
+    private fun resume(s: Store.Saved) { s.reseat(app.store.family); app.show(
         when (game) {
-            Game.TANKS -> TanksScreen(app, Tanks.decode(s.game)!!, s.level)
             Game.FOUR -> FourScreen(app, FourInARow.decode(s.game)!!, s.level, s.score)
-            Game.TTT -> TttScreen(app, TicTacToe.decode(s.game)!!, s.level, s.score)
+            else -> TttScreen(app, TicTacToe.decode(s.game)!!, s.level, s.score)
         },
-    )
+    ) }
 
     override fun draw(ui: Ui) {
         ui.button("back", 40f, 26f, 180f, 96f, "Back") { back() }
         ui.text(game.title, W / 2, 76f, 58f)
         if (saved != null) ui.button("resume", W / 2 - 330, 150f, 660f, 120f, "Carry on", C.GO, 42f,
-            sub = if (saved.level == Level.HUMAN) "2 players" else "Against the car, ${saved.level.label.lowercase()}") { resume(saved) }
+            sub = if (saved.level == Level.HUMAN) "${saved.name(1, app.store.family)} v ${saved.name(0, app.store.family)}" else "Against the car, ${saved.level.label.lowercase()}") { resume(saved) }
         if (game == Game.TTT) {
             ui.button("classic", W / 2 - 480, 300f, 460f, 110f, "Classic", size = 34f, sub = "The one you know", selected = !twist) { twist = false }
             ui.button("twist", W / 2 + 20, 300f, 460f, 110f, "Twist", size = 34f, sub = "3 pieces each, oldest vanishes", selected = twist) { twist = true }
         }
         if (saved != null && game != Game.TTT) ui.text("Or start a new game", W / 2, 360f, 32f, C.DIM, heavy = false)
-        ui.text("1 player", 1180f, top - 40, 38f)
+        ui.text("1 player", 1250f, top - 40, 38f)
         ui.text("2 players", 340f, top - 40, 38f)
-        ui.button("names", W - 340, 26f, 300f, 96f, "Player names", size = 30f) { app.askNames() }
+        ui.button("names", W - 340, 26f, 300f, 96f, "Players", size = 30f) { app.show(PlayersScreen(app, 0) { SetupScreen(app, game) }) }
         ui.button("p2", 60f, top, 560f, 150f, "${app.store.name(1)} v ${app.store.name(0)}", C.shade(C.PLAYER[0], 0.7f), 42f, sub = "Take turns on this screen") { start(Level.HUMAN) }
         listOf(Level.EASY, Level.MEDIUM, Level.HARD).forEachIndexed { i, l ->
-            ui.button(l.name, 650f + i * 360, top, 340f, 150f, l.label, C.shade(C.PLAYER[1], 0.65f), 42f, sub = "Play the car") { start(l) }
+            ui.button(l.name, 650f + i * 410, top, 390f, 150f, l.label, C.shade(C.PLAYER[1], 0.65f), 42f, sub = "Play the car") { start(l) }
         }
     }
 }

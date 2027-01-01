@@ -32,7 +32,7 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
     private val thinker = Executors.newSingleThreadExecutor()
     private var lastFrame = 0L
     private var dragging = false
-    private var scale = 1f; private var left = 0f; private var top = 0f
+    private var sx = 1f; private var sy = 1f; private var left = 0f; private var top = 0f
 
     /** Set by the activity. Anything but PARKED covers the game and freezes it. */
     var park = Park.UNKNOWN
@@ -40,7 +40,7 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
             if (field == value) return
             field = value
             letGo()
-            if (value != Park.PARKED) { sfx.stopAll(); screen.save(); namesDialog?.dismiss() }
+            if (value != Park.PARKED) { sfx.stopAll(); screen.save(); nameDialog?.dismiss() }
             lastFrame = 0
             invalidate()
         }
@@ -48,37 +48,33 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
 
     fun show(s: Screen) { letGo(); screen = s; invalidate() }
     fun save() = screen.save()
-    private var namesDialog: AlertDialog? = null
+    private var nameDialog: AlertDialog? = null
 
-    /** Asks for both names. Closes by itself if the car leaves Park. */
-    fun askNames() {
-        if (!open || namesDialog != null) return
-        val fields = List(2) { p ->
-            EditText(context).apply {
-                hint = Store.DEFAULT_NAMES[p]
-                setText(store.name(p).takeIf { it != Store.DEFAULT_NAMES[p] } ?: "")
-                textSize = 30f; setTextColor(C.PLAYER[p]); setSingleLine()
-                filters = arrayOf(InputFilter.LengthFilter(10))
-                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or if (p == 1) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
-            }
+    /** Asks for one person's name. Closes by itself if the car leaves Park. */
+    fun askName(who: Profile) {
+        if (!open || nameDialog != null) return
+        val field = EditText(context).apply {
+            hint = who.name; textSize = 34f; setTextColor(C.TEXT); setSingleLine()
+            filters = arrayOf(InputFilter.LengthFilter(10))
+            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE
         }
         val row = LinearLayout(context).apply {
             setPadding(40, 20, 40, 0)
-            for (f in fields.reversed()) addView(f, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(field, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        namesDialog = AlertDialog.Builder(context, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Player names").setView(row).setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ -> if (open) fields.forEachIndexed { p, f -> store.setName(p, f.text.toString()) } }
-            .setOnDismissListener { namesDialog = null; invalidate() }
+        nameDialog = AlertDialog.Builder(context, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("What's your name?").setView(row).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ -> if (open) { who.name = cleanName(field.text.toString(), who.name); store.saveFamily() } }
+            .setOnDismissListener { nameDialog = null; invalidate() }
             .show()
         // Android's own buttons are too small to hit in a car.
-        for (which in intArrayOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)) namesDialog?.getButton(which)?.apply {
+        for (which in intArrayOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)) nameDialog?.getButton(which)?.apply {
             textSize = 28f; setTextColor(C.TEXT); isAllCaps = false
             minWidth = 200; minHeight = 88
         }
     }
 
-    fun close() { namesDialog?.dismiss(); thinker.shutdownNow() }
+    fun close() { nameDialog?.dismiss(); thinker.shutdownNow() }
     fun quit() { screen.save(); exit() }
 
     fun back() { if (!open || screen is MenuScreen) quit() else screen.back() }
@@ -95,14 +91,24 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
         val now = SystemClock.uptimeMillis()
         val dt = if (lastFrame == 0L) 0f else min(0.05f, (now - lastFrame) / 1000f)
         if (open) screen.update(dt)
-        scale = min(width / W, height / H); left = (width - W * scale) / 2; top = (height - H * scale) / 2
+        fit()
         canvas.drawColor(C.BG)
-        canvas.save(); canvas.translate(left, top); canvas.scale(scale, scale); canvas.clipRect(0f, 0f, W, H)
+        canvas.save(); canvas.translate(left, top); canvas.scale(sx, sy); canvas.clipRect(0f, 0f, W, H)
         ui.begin(canvas)
         if (open) screen.draw(ui) else drawLock()
         canvas.restore()
         lastFrame = if (open && screen.moving) now else 0
         if (lastFrame != 0L) postInvalidateOnAnimation()
+    }
+
+    /**
+     * Fills the whole screen. If MG's side bar is showing, the picture is squeezed a little
+     * rather than leaving empty bands. Only a very different shape of screen gets bands.
+     */
+    private fun fit() {
+        sx = width / W; sy = height / H
+        if (sx / sy !in 0.85f..1.18f) { sx = min(sx, sy); sy = sx }
+        left = (width - W * sx) / 2; top = (height - H * sy) / 2
     }
 
     private fun drawLock() {
@@ -128,7 +134,7 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
     private fun letGo() { removeCallbacks(repeat); ui.pressed = null; if (dragging) screen.up(); dragging = false }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        val x = (e.x - left) / scale; val y = (e.y - top) / scale
+        val x = (e.x - left) / sx; val y = (e.y - top) / sy
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val b = ui.buttons.lastOrNull { it.box.contains(x, y) }
@@ -147,5 +153,5 @@ class ArcadeView(context: Context, val store: Store, val sfx: Sfx, private val e
         return true
     }
 
-    companion object { const val W = 1778f; const val H = 720f }
+    companion object { const val W = 1920f; const val H = 720f }
 }
